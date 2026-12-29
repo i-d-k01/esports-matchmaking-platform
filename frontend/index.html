@@ -1,0 +1,726 @@
+<!-- File: frontend/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Esports Arena — Live</title>
+<style>
+  :root {
+    --bg: #0e0e16;
+    --panel: #171724;
+    --panel-border: #2a2a3d;
+    --accent: #7c5cff;
+    --accent-2: #00d4ff;
+    --text: #e8e8f0;
+    --text-dim: #9494a8;
+    --gold: #ffd166;
+    --neon: #39ffc9;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, sans-serif;
+  }
+
+  header {
+    padding: 14px 24px;
+    background: linear-gradient(90deg, #1b1b2e, #12121c);
+    border-bottom: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 1.3rem;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  #connectionStatus {
+    font-size: 0.8rem;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: #2a2a3d;
+  }
+  #connectionStatus.connected { background: #16442f; color: #5ee89b; }
+  #connectionStatus.disconnected { background: #442020; color: #ff8080; }
+
+  /* ---------- KPI Stats Bar ---------- */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    max-width: 1400px;
+    margin: 16px auto 0;
+    padding: 0 20px;
+  }
+
+  .stat-card {
+    background: linear-gradient(135deg, #171724, #12121c);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-card .stat-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+
+  .stat-card .stat-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--accent-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 1.85fr 1.15fr;
+    gap: 20px;
+    padding: 16px 20px 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  #streamPanel { position: relative; overflow: hidden; }
+
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .video-wrap iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  #overlayLayer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .superchat-popup {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #0e0e16;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    opacity: 0;
+    animation: popIn 0.4s ease-out forwards, popOut 0.4s ease-in forwards 4.6s;
+    max-width: 80%;
+    text-align: center;
+  }
+
+  .superchat-popup .amount { color: var(--panel); font-size: 1.1rem; }
+  .superchat-popup .sender { display: block; font-size: 0.85rem; opacity: 0.85; }
+  .superchat-popup .msg { display: block; margin-top: 4px; font-weight: 400; font-size: 0.9rem; }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: translateX(-50%) translateY(20px) scale(0.9); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  }
+  @keyframes popOut {
+    from { opacity: 1; }
+    to   { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.95); }
+  }
+
+  /* ---------- Leaderboard & Queue Tables ---------- */
+  .leaderboard-wrap, .queue-list-wrap {
+    overflow: hidden;
+    border-radius: 10px;
+    border: 1px solid rgba(124, 92, 255, 0.25);
+    background: linear-gradient(180deg, rgba(124, 92, 255, 0.08), transparent 40%), #12121c;
+    max-height: 290px;
+    overflow-y: auto;
+  }
+
+  table.leaderboard, table.queue-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+  }
+
+  .leaderboard thead, .queue-table thead {
+    position: sticky;
+    top: 0;
+    background: #19192b;
+    z-index: 1;
+  }
+
+  .leaderboard th, .leaderboard td,
+  .queue-table th, .queue-table td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(42, 42, 61, 0.9);
+  }
+
+  .leaderboard th, .queue-table th {
+    color: var(--text-dim);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+  }
+
+  .leaderboard tbody tr:hover, .queue-table tbody tr:hover {
+    background: rgba(57, 255, 201, 0.06);
+  }
+
+  .leaderboard tbody tr.rank-1 {
+    background: linear-gradient(90deg, rgba(255, 209, 102, 0.16), transparent 70%);
+  }
+
+  .leaderboard tbody tr.rank-1 td {
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  .rank-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .crown {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ffe9a8, var(--gold));
+    color: #3b2a00;
+    font-size: 0.7rem;
+  }
+
+  .tier-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .tier-Conqueror { background: rgba(255, 209, 102, 0.2); color: #ffd166; border: 1px solid rgba(255, 209, 102, 0.4); }
+  .tier-Diamond { background: rgba(0, 212, 255, 0.18); color: #00d4ff; }
+  .tier-Gold { background: rgba(255, 183, 3, 0.18); color: #ffb703; }
+  .tier-Silver { background: rgba(148, 148, 168, 0.2); color: #c0c0d8; }
+  .tier-Bronze { background: rgba(205, 127, 50, 0.2); color: #e09f67; }
+
+  .status-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .status-waiting {
+    background: rgba(255, 209, 102, 0.18);
+    color: var(--gold);
+    border: 1px solid rgba(255, 209, 102, 0.4);
+  }
+  .status-matched {
+    background: rgba(57, 255, 201, 0.16);
+    color: var(--neon);
+    border: 1px solid rgba(57, 255, 201, 0.35);
+  }
+
+  .elo-cell {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent-2);
+    font-weight: 600;
+  }
+
+  .score-delta {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .score-delta.positive { color: #5ee89b; }
+  .score-delta.negative { color: #ff8080; }
+  .score-delta.neutral { color: var(--text-dim); }
+
+  .queue-status {
+    font-size: 0.82rem;
+    min-height: 1.2em;
+    margin: 4px 0 8px;
+  }
+
+  form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  input, textarea {
+    background: #0e0e16;
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: inherit;
+  }
+  button {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border: none;
+    color: #0e0e16;
+    font-weight: 600;
+    padding: 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button:hover { opacity: 0.9; }
+  h2 { margin-top: 0; font-size: 0.95rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  h3 { margin: 12px 0 6px; font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  #formStatus { font-size: 0.85rem; min-height: 1.2em; }
+
+  #qrPanel {
+    display: none;
+    text-align: center;
+    padding: 14px;
+    border: 1px dashed var(--panel-border);
+    border-radius: 8px;
+    background: #0e0e16;
+  }
+  #qrPanel.visible { display: block; }
+  #qrPanel p { margin: 0 0 10px; color: var(--text-dim); font-size: 0.9rem; }
+  #qrImage {
+    width: 210px;
+    height: 210px;
+    background: #ffffff;
+    padding: 10px;
+    border-radius: 8px;
+  }
+  #confirmPaymentBtn { margin-top: 10px; width: 100%; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ Esports Arena — Live Tournament & Matchmaking Engine</h1>
+  <span id="connectionStatus" class="disconnected">Overlay: connecting…</span>
+</header>
+
+<!-- Top Database KPI Strip -->
+<section class="stats-bar">
+  <div class="stat-card">
+    <span class="stat-label">Total DB Records</span>
+    <span class="stat-value" id="statTotalRecords">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Registered Players</span>
+    <span class="stat-value" id="statTotalUsers">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Queue (Waiting / Matched)</span>
+    <span class="stat-value" id="statQueueCounts">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Completed Matches</span>
+    <span class="stat-value" id="statCompletedMatches">—</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Superchat Pool</span>
+    <span class="stat-value" id="statSuperchatPool">₹0.00</span>
+  </div>
+</section>
+
+<main>
+  <!-- LEFT: Live stream + overlay -->
+  <section class="panel" id="streamPanel">
+    <h2>Live Stream</h2>
+    <div class="video-wrap">
+      <iframe 
+        src="https://www.youtube.com/embed/lu-L8T9cGfc?autoplay=1&mute=1" 
+        title="YouTube video player" 
+        frameborder="0" 
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+        referrerpolicy="strict-origin-when-cross-origin" 
+        allowfullscreen>
+      </iframe>
+      <div id="overlayLayer"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: Leaderboard + Queue + Superchat -->
+  <section>
+    <div class="panel" style="margin-bottom: 16px;">
+      <h2>Top 15 Live Leaderboard</h2>
+      <div class="leaderboard-wrap">
+        <table class="leaderboard">
+          <thead>
+            <tr><th>#</th><th>Player & Tier</th><th>Elo</th></tr>
+          </thead>
+          <tbody id="leaderboardBody">
+            <tr><td colspan="3">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 16px;">
+      <h2>Join Matchmaking Queue</h2>
+      <form id="queueForm">
+        <input type="text" id="queueUsername" placeholder="Enter player name (starts at 0, matches in 5s)" maxlength="50" required />
+        <button type="submit">Join Queue</button>
+        <div id="queueStatus" class="queue-status"></div>
+      </form>
+
+      <h3>Active Matchmaking Queue (Live DB View)</h3>
+      <div class="queue-list-wrap">
+        <table class="queue-table">
+          <thead>
+            <tr><th>Queue ID</th><th>Player</th><th>Elo</th><th>Status</th></tr>
+          </thead>
+          <tbody id="queueListBody">
+            <tr><td colspan="4">Loading queue…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Send a Superchat</h2>
+      <form id="superchatForm">
+        <input type="text" id="senderName" placeholder="Your name (optional)" />
+        <input type="number" id="amount" placeholder="Amount in ₹ (e.g. 5.00)" min="1" step="0.5" required />
+        <textarea id="message" placeholder="Message (optional)" maxlength="280" rows="2"></textarea>
+        <button type="submit" id="superchatSubmitBtn">Send Superchat 💸</button>
+        <div id="qrPanel">
+          <p>Scan with GPay to donate</p>
+          <img id="qrImage" alt="GPay UPI QR code" />
+          <button type="button" id="confirmPaymentBtn">I've paid — confirm</button>
+        </div>
+        <div id="formStatus"></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<script>
+  const API_BASE = "http://localhost:8000";
+  const WS_URL = "ws://localhost:8000/ws/overlay";
+
+  let latestLeaderboardDeltas = {};
+
+  function getTier(elo) {
+    if (elo >= 1600) return "Conqueror";
+    if (elo >= 1400) return "Diamond";
+    if (elo >= 1200) return "Gold";
+    if (elo >= 800)  return "Silver";
+    return "Bronze";
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str ?? "";
+    return div.innerHTML;
+  }
+
+  async function loadStats() {
+    try {
+      const res = await fetch(`${API_BASE}/api/stats`);
+      if (!res.ok) return;
+      const s = await res.json();
+      document.getElementById("statTotalRecords").textContent = s.total_records.toLocaleString();
+      document.getElementById("statTotalUsers").textContent = s.total_users.toLocaleString();
+      document.getElementById("statQueueCounts").textContent = `${s.waiting_in_queue} / ${s.matched_in_queue.toLocaleString()}`;
+      document.getElementById("statCompletedMatches").textContent = s.completed_matches.toLocaleString();
+      document.getElementById("statSuperchatPool").textContent = `₹${Number(s.superchat_pool).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+    } catch (_) {}
+  }
+
+  async function loadLeaderboard() {
+    const tbody = document.getElementById("leaderboardBody");
+    try {
+      const res = await fetch(`${API_BASE}/api/players`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const players = await res.json();
+
+      tbody.innerHTML = "";
+      players.forEach((p, i) => {
+        const rank = i + 1;
+        const row = document.createElement("tr");
+        if (rank === 1) row.classList.add("rank-1");
+        const rankLabel = rank === 1
+          ? `<span class="rank-cell"><span class="crown" title="Top player">👑</span> ${rank}</span>`
+          : `${rank}`;
+        const tier = getTier(p.elo_rating);
+        const delta = Number(latestLeaderboardDeltas[p.user_id] ?? 0);
+        const deltaLabel = delta > 0 ? `▲ +${delta}` : delta < 0 ? `▼ ${delta}` : "—";
+        const deltaClass = delta > 0 ? "positive" : delta < 0 ? "negative" : "neutral";
+        row.innerHTML = `
+          <td>${rankLabel}</td>
+          <td>${escapeHtml(p.username)} <span class="tier-badge tier-${tier}">${tier}</span></td>
+          <td class="elo-cell">${p.elo_rating}<span class="score-delta ${deltaClass}">${deltaLabel}</span></td>
+        `;
+        tbody.appendChild(row);
+      });
+
+      if (players.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3">No players yet.</td></tr>`;
+      }
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="3">Failed to load leaderboard: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  async function loadQueueList() {
+    const tbody = document.getElementById("queueListBody");
+    try {
+      const res = await fetch(`${API_BASE}/api/matchmaking/queue`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const items = await res.json();
+
+      tbody.innerHTML = "";
+      items.forEach((q) => {
+        const row = document.createElement("tr");
+        const pillClass = q.status === "waiting" ? "status-waiting" : "status-matched";
+        row.innerHTML = `
+          <td>#${q.queue_id}</td>
+          <td>${escapeHtml(q.username)}</td>
+          <td class="elo-cell">${q.elo_rating}</td>
+          <td><span class="status-pill ${pillClass}">${escapeHtml(q.status)}</span></td>
+        `;
+        tbody.appendChild(row);
+      });
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4">Queue is empty.</td></tr>`;
+      }
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4">Failed to load queue: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  // ---- Matchmaking Queue Submit ----
+  let activeQueueId = null;
+  let queueCountdown = null;
+
+  document.getElementById("queueForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const statusEl = document.getElementById("queueStatus");
+    const inputEl = document.getElementById("queueUsername");
+    const username = inputEl.value.trim();
+
+    statusEl.textContent = "Joining queue…";
+    statusEl.style.color = "var(--text-dim)";
+    if (queueCountdown) clearInterval(queueCountdown);
+    activeQueueId = null;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/matchmaking/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `HTTP ${res.status}`);
+      }
+
+      inputEl.value = "";
+      activeQueueId = data.queue_id;
+      loadQueueList();
+      loadStats();
+
+      let secondsRemaining = 5;
+      statusEl.textContent = `Queued (#${data.queue_id}) at Elo 0 — matching in ${secondsRemaining}s…`;
+      statusEl.style.color = "var(--gold)";
+      queueCountdown = setInterval(() => {
+        secondsRemaining = Math.max(0, secondsRemaining - 1);
+        if (secondsRemaining > 0) {
+          statusEl.textContent = `Queued (#${data.queue_id}) at Elo 0 — matching in ${secondsRemaining}s…`;
+        } else {
+          clearInterval(queueCountdown);
+        }
+      }, 1000);
+    } catch (err) {
+      statusEl.textContent = `Failed: ${err.message}`;
+      statusEl.style.color = "#ff8080";
+    }
+  });
+
+  // ---- Superchat UPI Flow (Mobile Deep Link + Desktop QR) ----
+  window.pendingPayload = null;
+  const superchatForm = document.getElementById("superchatForm");
+  const superchatSubmitBtn = document.getElementById("superchatSubmitBtn");
+  const qrPanel = document.getElementById("qrPanel");
+  const qrImage = document.getElementById("qrImage");
+  const confirmPaymentBtn = document.getElementById("confirmPaymentBtn");
+
+  function resetSuperchatUi() {
+    window.pendingPayload = null;
+    qrPanel.classList.remove("visible");
+    qrImage.removeAttribute("src");
+    qrImage.style.display = "";
+    superchatSubmitBtn.style.display = "";
+    superchatSubmitBtn.textContent = "Send Superchat 💸";
+  }
+
+  superchatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const statusEl = document.getElementById("formStatus");
+    const amount = parseFloat(document.getElementById("amount").value);
+    const message = document.getElementById("message").value;
+    const senderName = document.getElementById("senderName").value.trim();
+
+    const upiString = `upi://pay?pa=put_you_upi_id_here&pn=${encodeURIComponent("you_name")}&am=${amount.toFixed(2)}&cu=INR`;
+
+    window.pendingPayload = {
+      sender_name: senderName || "Anonymous",
+      amount: amount,
+      message: message,
+      transaction_reference: `upi_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+      payment_status: "completed"
+    };
+
+    qrPanel.classList.add("visible");
+    if (/Android|iPhone|iPad|iPod|Windows Phone|Mobile/i.test(navigator.userAgent)) {
+      superchatSubmitBtn.textContent = "Open GPay 💸";
+      qrImage.style.display = "none";
+      statusEl.textContent = "Complete payment in your UPI app, then confirm below.";
+      window.location.href = upiString;
+    } else {
+      qrImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=${encodeURIComponent(upiString)}`;
+      qrImage.style.display = "";
+      superchatSubmitBtn.style.display = "none";
+      statusEl.textContent = "Scan the QR, then confirm payment.";
+    }
+    statusEl.style.color = "var(--text-dim)";
+  });
+
+  confirmPaymentBtn.addEventListener("click", async () => {
+    const statusEl = document.getElementById("formStatus");
+    if (!window.pendingPayload) {
+      statusEl.textContent = "Start a payment by submitting the form first.";
+      statusEl.style.color = "#ff8080";
+      return;
+    }
+
+    statusEl.textContent = "Processing…";
+    statusEl.style.color = "var(--text-dim)";
+
+    try {
+      const res = await fetch(`${API_BASE}/api/webhook/superchat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(window.pendingPayload)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+
+      statusEl.textContent = "Superchat sent!";
+      statusEl.style.color = "#5ee89b";
+      superchatForm.reset();
+      resetSuperchatUi();
+      loadStats();
+    } catch (err) {
+      statusEl.textContent = `Failed: ${err.message}`;
+      statusEl.style.color = "#ff8080";
+    }
+  });
+
+  // ---- WebSocket Live Overlay ----
+  const statusBadge = document.getElementById("connectionStatus");
+  const overlayLayer = document.getElementById("overlayLayer");
+
+  function connectOverlaySocket() {
+    const socket = new WebSocket(WS_URL);
+
+    socket.onopen = () => {
+      statusBadge.textContent = "Overlay: connected";
+      statusBadge.className = "connected";
+    };
+
+    socket.onclose = () => {
+      statusBadge.textContent = "Overlay: reconnecting…";
+      statusBadge.className = "disconnected";
+      setTimeout(connectOverlaySocket, 2000);
+    };
+
+    socket.onerror = () => socket.close();
+
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.event === "queue_updated") {
+        loadQueueList();
+        loadStats();
+      } else if (data.event === "queue_matched") {
+        if (Number(data.queue_id) === Number(activeQueueId)) {
+          if (queueCountdown) clearInterval(queueCountdown);
+          const queueStatus = document.getElementById("queueStatus");
+          queueStatus.textContent = `Matched! ${data.username} is now active on the leaderboard.`;
+          queueStatus.style.color = "#5ee89b";
+        }
+        loadQueueList();
+        loadLeaderboard();
+        loadStats();
+      } else if (data.event === "leaderboard_update") {
+        latestLeaderboardDeltas = data.deltas || {};
+        loadLeaderboard();
+      } else if (data.event === "superchat") {
+        showSuperchatPopup(data);
+        loadStats();
+      }
+    };
+  }
+
+  function showSuperchatPopup({ sender_name, amount, message }) {
+    const popup = document.createElement("div");
+    popup.className = "superchat-popup";
+    popup.innerHTML = `
+      <span class="sender">${escapeHtml(sender_name)}</span>
+      <span class="amount">₹${Number(amount).toFixed(2)}</span>
+      ${message ? `<span class="msg">${escapeHtml(message)}</span>` : ""}
+    `;
+    overlayLayer.appendChild(popup);
+    setTimeout(() => popup.remove(), 5400);
+  }
+
+  // ---- Init ----
+  loadStats();
+  loadLeaderboard();
+  loadQueueList();
+  connectOverlaySocket();
+</script>
+
+</body>
+</html>
